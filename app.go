@@ -398,6 +398,20 @@ func (a *App) ListShortcuts() ([]vault.Shortcut, error) {
 	return current.ListShortcuts()
 }
 
+func (a *App) ReorderShortcuts(ids []string) error {
+	current, err := a.requireActiveVault()
+	if err != nil {
+		return err
+	}
+	if err := current.ReorderShortcuts(ids); err != nil {
+		a.log.Error("shortcut.reorder", err)
+		return err
+	}
+	a.log.Info("shortcut.reorder", "encrypted shortcut order persisted")
+	runtime.EventsEmit(a.ctx, "expand:shortcuts-changed")
+	return nil
+}
+
 func (a *App) UseShortcut(id string) (string, error) {
 	content, err := a.RenderShortcut(id)
 	if err != nil {

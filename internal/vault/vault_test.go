@@ -119,6 +119,37 @@ func TestEmptyShortcutListIsNotNil(t *testing.T) {
 	}
 }
 
+func TestShortcutOrderIsEncryptedAndPersists(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vault.enc")
+	v := New(path, time.Minute)
+	v.SetKDFParamsForTest(1, 8*1024, 1)
+	if err := v.Create("correct horse battery staple"); err != nil {
+		t.Fatal(err)
+	}
+	first, err := v.SaveShortcut(Shortcut{Trigger: ":alpha", Title: "Alpha", Content: "alpha"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := v.SaveShortcut(Shortcut{Trigger: ":beta", Title: "Beta", Content: "beta"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.ReorderShortcuts([]string{second.ID, first.ID}); err != nil {
+		t.Fatal(err)
+	}
+	v.Lock()
+	if err := v.Unlock("correct horse battery staple"); err != nil {
+		t.Fatal(err)
+	}
+	items, err := v.ListShortcuts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 2 || items[0].ID != second.ID || items[1].ID != first.ID {
+		t.Fatalf("unexpected shortcut order: %#v", items)
+	}
+}
+
 func TestVaultAutoLock(t *testing.T) {
 	v := New(filepath.Join(t.TempDir(), "vault.enc"), 10*time.Millisecond)
 	v.SetKDFParamsForTest(1, 8*1024, 1)

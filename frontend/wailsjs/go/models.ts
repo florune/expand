@@ -231,6 +231,7 @@ export namespace vault {
 	    content: string;
 	    secretId?: string;
 	    sensitive?: boolean;
+	    sortOrder?: number;
 	    updatedAt: string;
 	
 	    static createFrom(source: any = {}) {
@@ -250,6 +251,7 @@ export namespace vault {
 	        this.content = source["content"];
 	        this.secretId = source["secretId"];
 	        this.sensitive = source["sensitive"];
+	        this.sortOrder = source["sortOrder"];
 	        this.updatedAt = source["updatedAt"];
 	    }
 	

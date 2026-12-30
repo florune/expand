@@ -88,6 +88,7 @@ export function installBrowserPreview() {
         FrontendLog: () => Promise.resolve(),
         RenderEntry: () => Promise.resolve('preview output'),
         RenderShortcut: (id: string) => Promise.resolve(shortcuts.find((item) => item.id === id)?.content || ''),
+        ReorderShortcuts: () => Promise.resolve(),
         InsertText: () => Promise.resolve(),
         OpenManager: () => Promise.resolve(),
         OpenCompact: () => Promise.resolve(),

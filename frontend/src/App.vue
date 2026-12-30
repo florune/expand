@@ -14,6 +14,7 @@ import {
   Quit,
   RenderEntry,
   RenderShortcut,
+  ReorderShortcuts,
   SaveShortcut,
   SwitchProfile,
   UnlockProfile,
@@ -49,6 +50,7 @@ interface Shortcut {
   content: string
   secretId?: string
   sensitive?: boolean
+  sortOrder?: number
   updatedAt: string
 }
 
@@ -157,7 +159,7 @@ const filteredShortcuts = computed(() => {
   return state.shortcuts.filter((item) => {
     const text = [item.trigger, item.title, item.category, item.content].join(' ').toLowerCase()
     return tokens.every((token) => text.includes(token))
-  }).slice(0, 100)
+  })
 })
 const groups = computed(() => {
   const result: Record<string, Shortcut[]> = {}
@@ -197,7 +199,7 @@ const quickResults = computed<QuickResult[]>(() => {
       source: 'builtin',
       entry,
     }))
-  return [...userItems, ...builtInItems].slice(0, 8)
+  return [...userItems, ...builtInItems]
 })
 const builtInGroups = computed(() => {
   const order = ['mysql', 'redis', 'kafka', 'docker', 'linux', 'nginx', 'git', 'common', 'ai']
@@ -418,6 +420,22 @@ async function removeShortcut(item: Shortcut) {
     state.vault.storedShortcutCount = state.shortcuts.length
     editorOpen.value = false
     message('快捷词已删除')
+  } catch (error) {
+    errorMessage.value = explainError(error)
+  }
+}
+
+async function moveShortcut(item: Shortcut, direction: -1 | 1) {
+  const index = state.shortcuts.findIndex((shortcut) => shortcut.id === item.id)
+  const target = index + direction
+  if (index < 0 || target < 0 || target >= state.shortcuts.length) return
+  const reordered = [...state.shortcuts]
+  const [moved] = reordered.splice(index, 1)
+  reordered.splice(target, 0, moved)
+  try {
+    await ReorderShortcuts(reordered.map((shortcut) => shortcut.id))
+    state.shortcuts = reordered.map((shortcut, order) => ({ ...shortcut, sortOrder: order + 1 }))
+    message('快捷页面顺序已更新')
   } catch (error) {
     errorMessage.value = explainError(error)
   }
@@ -753,8 +771,9 @@ onBeforeUnmount(() => {
 
           <div v-if="errorMessage" class="error-strip"><span>{{ errorMessage }}</span><button @click="errorMessage = ''">×</button></div>
 
+          <p v-if="!query.trim() && state.shortcuts.length > 1" class="sort-hint">使用上移 / 下移调整顺序，快捷页面会按此顺序完整显示。</p>
           <section id="my-shortcuts" class="shortcut-grid">
-            <article v-for="item in filteredShortcuts" :key="item.id"
+            <article v-for="(item, index) in filteredShortcuts" :key="item.id"
               @click="copyShortcut(item)" @dblclick="use(item)">
               <div><code>{{ item.trigger }}</code><span>{{ item.category || 'common' }}</span></div>
               <h3>{{ item.title }}</h3>
@@ -764,6 +783,10 @@ onBeforeUnmount(() => {
                 <button @click.stop="use(item)">填写</button>
                 <button v-if="item.secretId" @click.stop="copyLinkedSecret(item)">复制密码 20s</button>
                 <button @click.stop="editShortcut(item)">编辑</button>
+                <span v-if="!query.trim()" class="order-actions">
+                  <button :disabled="index === 0" title="在快捷页面中上移" @click.stop="moveShortcut(item, -1)">↑</button>
+                  <button :disabled="index === state.shortcuts.length - 1" title="在快捷页面中下移" @click.stop="moveShortcut(item, 1)">↓</button>
+                </span>
               </footer>
             </article>
           </section>

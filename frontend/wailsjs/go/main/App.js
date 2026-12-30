@@ -78,6 +78,10 @@ export function RenderShortcut(arg1) {
   return window['go']['main']['App']['RenderShortcut'](arg1);
 }
 
+export function ReorderShortcuts(arg1) {
+  return window['go']['main']['App']['ReorderShortcuts'](arg1);
+}
+
 export function SaveSecret(arg1) {
   return window['go']['main']['App']['SaveSecret'](arg1);
 }

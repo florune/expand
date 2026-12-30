@@ -41,6 +41,8 @@ export function RenderEntry(arg1:string,arg2:Record<string, string>):Promise<str
 
 export function RenderShortcut(arg1:string):Promise<string>;
 
+export function ReorderShortcuts(arg1:Array<string>):Promise<void>;
+
 export function SaveSecret(arg1:vault.Secret):Promise<vault.SecretMeta>;
 
 export function SaveShortcut(arg1:vault.Shortcut,arg2:string):Promise<vault.Shortcut>;

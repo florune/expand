@@ -83,6 +83,7 @@ type Shortcut struct {
 	Content   string            `json:"content"`
 	SecretID  string            `json:"secretId,omitempty"`
 	Sensitive bool              `json:"sensitive,omitempty"`
+	SortOrder int               `json:"sortOrder,omitempty"`
 	UpdatedAt string            `json:"updatedAt"`
 }
 
@@ -285,6 +286,15 @@ func (v *Vault) ListShortcuts() ([]Shortcut, error) {
 	}
 	items := append(make([]Shortcut, 0, len(v.data.Shortcuts)), v.data.Shortcuts...)
 	sort.Slice(items, func(i, j int) bool {
+		if items[i].SortOrder != items[j].SortOrder {
+			if items[i].SortOrder == 0 {
+				return true
+			}
+			if items[j].SortOrder == 0 {
+				return false
+			}
+			return items[i].SortOrder < items[j].SortOrder
+		}
 		if items[i].Trigger == items[j].Trigger {
 			return items[i].Title < items[j].Title
 		}
@@ -343,18 +353,63 @@ func (v *Vault) SaveShortcut(item Shortcut) (Shortcut, error) {
 	found := false
 	for i := range v.data.Shortcuts {
 		if v.data.Shortcuts[i].ID == item.ID {
+			if item.SortOrder == 0 {
+				item.SortOrder = v.data.Shortcuts[i].SortOrder
+			}
 			v.data.Shortcuts[i] = item
 			found = true
 			break
 		}
 	}
 	if !found {
+		if item.SortOrder == 0 {
+			for _, existing := range v.data.Shortcuts {
+				if existing.SortOrder >= item.SortOrder {
+					item.SortOrder = existing.SortOrder + 1
+				}
+			}
+			if item.SortOrder == 0 {
+				item.SortOrder = 1
+			}
+		}
 		v.data.Shortcuts = append(v.data.Shortcuts, item)
 	}
 	if err := v.persistLocked(); err != nil {
 		return Shortcut{}, err
 	}
 	return item, nil
+}
+
+func (v *Vault) ReorderShortcuts(ids []string) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if err := v.requireUnlockedLocked(); err != nil {
+		return err
+	}
+	if len(ids) != len(v.data.Shortcuts) {
+		return errors.New("shortcut order must include every shortcut")
+	}
+	byID := make(map[string]int, len(v.data.Shortcuts))
+	for i := range v.data.Shortcuts {
+		byID[v.data.Shortcuts[i].ID] = i
+	}
+	seen := make(map[string]struct{}, len(ids))
+	indexes := make([]int, len(ids))
+	for order, id := range ids {
+		index, ok := byID[id]
+		if !ok {
+			return ErrShortcutNotFound
+		}
+		if _, duplicate := seen[id]; duplicate {
+			return errors.New("shortcut order contains duplicate IDs")
+		}
+		seen[id] = struct{}{}
+		indexes[order] = index
+	}
+	for order, index := range indexes {
+		v.data.Shortcuts[index].SortOrder = order + 1
+	}
+	return v.persistLocked()
 }
 
 func (v *Vault) DeleteShortcut(id string) error {
@@ -498,6 +553,7 @@ func (v *Vault) lockLocked() {
 			v.data.Shortcuts[i].Kind = ""
 			v.data.Shortcuts[i].Template = ""
 			v.data.Shortcuts[i].Content = ""
+			v.data.Shortcuts[i].SortOrder = 0
 			for variableIndex := range v.data.Shortcuts[i].Variables {
 				v.data.Shortcuts[i].Variables[variableIndex].Name = ""
 				v.data.Shortcuts[i].Variables[variableIndex].Label = ""
